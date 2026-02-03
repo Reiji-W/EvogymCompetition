@@ -93,9 +93,10 @@ def run_experiment(
         print(f"Generation {gen} | evals {num_evals}/{max_evaluations}")
         group = Group()
         for s in structures:
+            params_to_eval = np.array(s.controller_params).flatten().tolist()
             group.add_job(
                 evaluate_structure,
-                (s.body, s.connections, s.controller_params, env_id, max_steps),
+                (s.body, s.connections, params_to_eval, env_id, max_steps),
                 callback=s.set_reward,
             )
         group.run_jobs(num_cores)
@@ -144,19 +145,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="GA for EvoGym")
     parser.add_argument("--exp_name", type=str, default="default_experiment")
     parser.add_argument("--env_name", type=str, default="Walker-v0")
-    parser.add_argument("--pop_size", type=int, default=120)
+    parser.add_argument("--pop_size", type=int, default=180)
     parser.add_argument("--structure_shape", type=int, nargs=2, default=[5, 5])
     parser.add_argument("--max_evaluations", type=int, default=1200)
     parser.add_argument("--num_cores", type=int, default=12)
     parser.add_argument("--max_steps", type=int, default=1000)
     parser.add_argument("--max_episode_steps", type=int, default=None)
     parser.add_argument("--mutation", type=str, default="default")
-    parser.add_argument("--crossover", type=str, default="none")
+    parser.add_argument("--crossover", type=str, default="single_point")
     parser.add_argument("--selection", type=str, default="truncation")
     parser.add_argument(
         "--custom_env",
         action=argparse.BooleanOptionalAction,
-        default=False,
+        default=True,
         help="カスタム環境を使う（デフォルト True）。ベース環境に戻す場合は --no-custom_env。",
     )
     args = parser.parse_args()
