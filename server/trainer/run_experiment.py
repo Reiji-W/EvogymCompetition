@@ -31,6 +31,27 @@ def save_generation(home_path: str, generation: int, structures: List[Individual
             f_str = ",".join(f"{v:.4f}" for v in s.controller_params)
             fout.write(f"{s.label}\t{s.fitness:.4f}\t{f_str}\n")
 
+def get_parent_tournament(candidates: List[Individual], k: int = 3) -> Individual:
+    """
+    トーナメント選択: 候補の中からランダムにk体を選び、その中で最強の個体を返す。
+    kが大きいほど、優秀な個体が選ばれやすくなる（選択圧が高まる）。
+    """
+    # 候補者がk体未満の場合は、候補者数に合わせる
+    k = min(k, len(candidates))
+    
+    # 1. ランダムにk体を選出（重複なし）
+    tournament_pool = random.sample(candidates, k)
+    
+    # 2. その中で最もfitnessが高い個体を抽出
+    winner = max(tournament_pool, key=lambda x: x.fitness)
+    
+    return winner
+
+def get_parent_ranking(candidates: List[Individual]) -> Individual:
+    """ランキング選択: 順位に応じた確率で1体選ぶ"""
+    mu = len(candidates)
+    weights = list(range(mu, 0, -1)) # 1位にmu点、最下位に1点の重み
+    return random.choices(candidates, weights=weights, k=1)[0]
 
 def run_experiment(
     exp_name: str,
@@ -115,30 +136,59 @@ def run_experiment(
         children: List[Individual] = []
         next_label = len(survivors)
 
+        # --- 子個体生成ループ ---
         while len(children) < lam and num_evals < max_evaluations:
-            if random.random() < 0.5:
-                p1, p2 = random.sample(survivors, 2)
+            rand_val = random.random()
+
+            # --- パターンA: 90% トーナメント選択 + 交叉 + 通常変異 ---
+            if rand_val < 0.95:
+                # 既存のトーナメント選択を使用
+                p1 = get_parent_tournament(survivors, k=3)
+                p2 = get_parent_tournament(survivors, k=3)
+
+                attempts = 0
+                while p1.label == p2.label and attempts < 10 and len(survivors) > 1:
+                    p2 = get_parent_tournament(survivors, k=3)
+                    attempts += 1
+
                 c1, c2 = crossover(p1, p2)
-                for child in (c1, c2):
-                    if len(children) >= lam or num_evals >= max_evaluations:
-                        break
-                    child.label = next_label
-                    children.append(child)
-                    seen_hashes.add(hashable(child.body))
+                for child_from_cross in (c1, c2):
+                    if len(children) >= lam or num_evals >= max_evaluations: break
+                    
+                    final_child = child_from_cross
+                    for i in range(25): # 重複回避試行
+                        mutated = mutation(child_from_cross, next_label) # DefaultMutation(0.01)
+                        candidate = mutated if mutated is not None else child_from_cross
+                        candidate.label = next_label
+                        if hashable(candidate.body) not in seen_hashes or i == 24:
+                            final_child = candidate
+                            break
+                    children.append(final_child)
+                    seen_hashes.add(hashable(final_child.body))
                     next_label += 1
                     num_evals += 1
-            else:
-                parent = random.choice(survivors)
-                child = mutation(parent, next_label)
-                if child is None:
-                    continue
-                if hashable(child.body) in seen_hashes:
-                    continue
-                children.append(child)
-                seen_hashes.add(hashable(child.body))
-                next_label += 1
-                num_evals += 1
 
+            # --- パターンB: 10% ランキング選択 + 強い変異 ---
+            else:
+                # ランキング選択で「中堅〜上位」から親を拾う
+                parent = get_parent_ranking(survivors)
+                
+                final_child = None
+                strong_mutation = get_mutation("strong") #
+                
+                for i in range(25):
+                    mutated = strong_mutation(parent, next_label) # StrongMutation(0.1)
+                    if mutated is not None:
+                        if hashable(mutated.body) not in seen_hashes or i == 24:
+                            final_child = mutated
+                            break
+                
+                if final_child:
+                    children.append(final_child)
+                    seen_hashes.add(hashable(final_child.body))
+                    next_label += 1
+                    num_evals += 1
+        # --- 世代交代 ---
         structures = survivors + children
         gen += 1
 
@@ -147,22 +197,22 @@ def run_experiment(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="GA for EvoGym")
-    parser.add_argument("--exp_name", type=str, default="default_experiment")
+    parser.add_argument("--exp_name", type=str, default="rigid_dansa")
     parser.add_argument("--env_name", type=str, default="Walker-v0")
-    parser.add_argument("--pop_size", type=int, default=120)
+    parser.add_argument("--pop_size", type=int, default=240)
     parser.add_argument("--structure_shape", type=int, nargs=2, default=[5, 5])
-    parser.add_argument("--max_evaluations", type=int, default=1200)
+    parser.add_argument("--max_evaluations", type=int, default=12000)
     parser.add_argument("--num_cores", type=int, default=12)
     parser.add_argument("--max_steps", type=int, default=1000)
     parser.add_argument("--max_episode_steps", type=int, default=None)
     parser.add_argument("--mutation", type=str, default="default")
-    parser.add_argument("--crossover", type=str, default="none")
-    parser.add_argument("--selection", type=str, default="truncation")
+    parser.add_argument("--crossover", type=str, default="center_split")
+    parser.add_argument("--selection", type=str, default="hybrid")
     parser.add_argument(
         "--custom_env",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="カスタム環境を使う（デフォルト True）。ベース環境に戻す場合は --no-custom_env。",
+        help="カスタム環境を使う（デフォルト False）。ベース環境に戻す場合は --no-custom_env。",
     )
     args = parser.parse_args()
 
@@ -180,3 +230,4 @@ if __name__ == "__main__":
         selection_name=args.selection,
         use_custom_env=args.custom_env,
     )
+    
