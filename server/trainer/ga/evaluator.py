@@ -23,10 +23,28 @@ def _mp_bootstrap_register() -> None:
     _BOOTSTRAPPED = True
 
 # --- コントローラ（元の f,a,p 正弦波） ---------------------------------------
-def periodic_controller(step: int, n_act: int, params: tuple[float, float, float]) -> np.ndarray:
-    f, a, p = params
-    val = a * math.sin(2 * math.pi * f * step + p)
-    return np.full((n_act,), val, dtype=np.float32)
+# server/trainer/ga/evaluator.py
+
+def periodic_controller(step, num_actuators, controller_params):
+    f, a, p = controller_params
+    
+    # --- 追加: 実行直前の強制サイズ調整 ---
+    if isinstance(p, np.ndarray):
+        if p.size != num_actuators:
+            # 筋肉数に合わせて配列を作り直す
+            new_p = np.zeros(num_actuators, dtype=np.float32)
+            copy_len = min(p.size, num_actuators)
+            new_p[:copy_len] = p[:copy_len]
+            p = new_p # 実行用の一時的な変数 p を更新
+    # ----------------------------------
+
+    # np.sin を使って計算
+    val = a * np.sin(2 * np.pi * f * step + p)
+    
+    if np.isscalar(val) or val.ndim == 0:
+        return np.full((num_actuators,), val, dtype=np.float32)
+    
+    return val.astype(np.float32)
 
 # --- フォールバック判定（本当に引数不正のときだけ） ---------------------------
 def _should_fallback(e: Exception) -> bool:

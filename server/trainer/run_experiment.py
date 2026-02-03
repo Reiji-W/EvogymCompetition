@@ -18,15 +18,24 @@ def save_generation(home_path: str, generation: int, structures: List[Individual
     os.makedirs(struct_dir, exist_ok=True)
     with open(os.path.join(gen_dir, "output.txt"), "w") as fout:
         for s in structures:
+            # 1. 修正ポイント: dtype=object に変更することで、数値と配列の混在を許容する
+            params_to_save = np.array(s.controller_params, dtype=object)
+        
+            # 2. 修正ポイント: ファイルパスを struct_dir に変更し、ID名で保存
             np.savez(
                 os.path.join(struct_dir, f"{s.label}.npz"),
-                s.body,
-                s.connections,
-                np.array(s.controller_params, dtype=np.float32),
+                arr_0=s.body,
+                arr_1=s.connections,
+                arr_2=params_to_save
             )
-            f_str = ",".join(f"{v:.4f}" for v in s.controller_params)
+            
+            # 3. 修正ポイント: 位相が配列の場合でもエラーにならない出力方法
+            # 数値のみ取り出して表示し、配列(phases)の場合は代表値(最初の値など)を表示
+            p_val = s.controller_params[2]
+            p_str = f"{p_val[0]:.4f}..." if isinstance(p_val, np.ndarray) else f"{p_val:.4f}"
+            f_str = f"{s.controller_params[0]:.4f},{s.controller_params[1]:.4f},{p_str}"
+            
             fout.write(f"{s.label}\t{s.fitness:.4f}\t{f_str}\n")
-
 
 def run_experiment(
     exp_name: str,
@@ -101,12 +110,26 @@ def run_experiment(
         group.run_jobs(num_cores)
 
         structures.sort(key=lambda x: x.fitness, reverse=True)
+        # --- ここから追加：スコア表示ロジック ---
+        best_ind = structures[0]
+        print(f"\n" + "="*40)
+        print(f" GENERATION: {gen}")
+        print(f" BEST FITNESS: {best_ind.fitness:.4f} (ID: {best_ind.label})")
+        print(f" TOTAL EVALS: {num_evals}/{max_evaluations}")
         save_generation(home_path, gen, structures)
 
         if num_evals >= max_evaluations:
             break
 
         survivors, lam = selection(structures, pop_size, num_evals, max_evaluations)
+        # 2. エリート保護ロジック：
+        # structures[0] はソート済みなので「現世代の1位」
+        elite = structures[0]
+        
+        # もし選ばれた survivors の中に1位（elite）が含まれていなければ
+        if elite not in survivors:
+            # survivors の最後の1体をエリートと入れ替える（個体数を維持するため）
+            survivors[-1] = elite
         children: List[Individual] = []
         next_label = len(survivors)
 
@@ -124,7 +147,7 @@ def run_experiment(
                     num_evals += 1
             else:
                 parent = random.choice(survivors)
-                child = mutation(parent, next_label)
+                child = mutation(parent, next_label, gen=gen)
                 if child is None:
                     continue
                 if hashable(child.body) in seen_hashes:
@@ -144,19 +167,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="GA for EvoGym")
     parser.add_argument("--exp_name", type=str, default="default_experiment")
     parser.add_argument("--env_name", type=str, default="Walker-v0")
-    parser.add_argument("--pop_size", type=int, default=120)
+    parser.add_argument("--pop_size", type=int, default=250)
     parser.add_argument("--structure_shape", type=int, nargs=2, default=[5, 5])
-    parser.add_argument("--max_evaluations", type=int, default=1200)
+    parser.add_argument("--max_evaluations", type=int, default=3800)
     parser.add_argument("--num_cores", type=int, default=12)
     parser.add_argument("--max_steps", type=int, default=1000)
     parser.add_argument("--max_episode_steps", type=int, default=None)
-    parser.add_argument("--mutation", type=str, default="default")
-    parser.add_argument("--crossover", type=str, default="none")
-    parser.add_argument("--selection", type=str, default="truncation")
+    parser.add_argument("--mutation", type=str, default="wavexy")
+    parser.add_argument("--crossover", type=str, default="spatial_2p")
+    parser.add_argument("--selection", type=str, default="roulette")
     parser.add_argument(
         "--custom_env",
         action=argparse.BooleanOptionalAction,
-        default=False,
+        default=True,
         help="カスタム環境を使う（デフォルト True）。ベース環境に戻す場合は --no-custom_env。",
     )
     args = parser.parse_args()
