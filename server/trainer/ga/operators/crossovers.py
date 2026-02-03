@@ -58,7 +58,6 @@ class MaskCrossoverWithController(BaseCrossover):
     """
     セル単位マスク交叉。
     body を混ぜるのと同じマスクで controller_params も混ぜる。
-    これにより、構造と制御の対応が交叉で壊れにくくなる。
     """
     def __init__(self, p_take_from_p1: float = 0.5, num_attempts: int = 10):
         self.p_take_from_p1 = float(p_take_from_p1)
