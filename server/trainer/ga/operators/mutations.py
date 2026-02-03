@@ -27,7 +27,7 @@ class DefaultMutation(BaseMutation):
 
         f, a, p = parent.controller_params
         if random.random() < 0.2:
-            f = max(0.001, min(f * random.uniform(0.8, 1.2), 0.2))
+            f = max(0.001, min(f * random.uniform(1.5, 1.2), 0.2))
         if random.random() < 0.3:
             a = max(0.2,  min(a * random.uniform(0.8, 1.2), 2.0))
         if random.random() < 0.3:
