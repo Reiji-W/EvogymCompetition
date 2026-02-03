@@ -1,3 +1,6 @@
+# 説明: 遺伝的アルゴリズムにおける選択操作の基底クラスと実装。
+# 進捗率に応じたしきい選択を提供。
+# 選択操作とは、次世代に生き残る個体を決定し、生成すべき子個体数を算出する役割を担う。
 # server/trainer/ga/operators/selections.py
 from __future__ import annotations
 from abc import ABC, abstractmethod

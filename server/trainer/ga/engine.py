@@ -1,3 +1,4 @@
+# 説明: 環境IDの解決と、実験ディレクトリへのカスタム環境JSONのコピーを行うモジュール。
 # server/trainer/ga/engine.py
 from __future__ import annotations
 

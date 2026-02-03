@@ -1,3 +1,5 @@
+# 説明: 個体を表すクラス。構造情報とコントローラパラメータを保持する。
+# ファイルパス: server/trainer/ga/base.py
 from __future__ import annotations
 import math, random
 import numpy as np

@@ -1,3 +1,4 @@
+# 説明: EvoGym 環境に対して、与えられた構造体とコントローラパラメータで評価を行い、累積報酬を返す。
 from __future__ import annotations
 import math
 from pathlib import Path
