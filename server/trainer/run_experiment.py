@@ -18,13 +18,24 @@ def save_generation(home_path: str, generation: int, structures: List[Individual
     os.makedirs(struct_dir, exist_ok=True)
     with open(os.path.join(gen_dir, "output.txt"), "w") as fout:
         for s in structures:
+            cp = np.asarray(s.controller_params, dtype=np.float32)
+            
             np.savez(
                 os.path.join(struct_dir, f"{s.label}.npz"),
                 s.body,
                 s.connections,
-                np.array(s.controller_params, dtype=np.float32),
+                cp,
             )
-            f_str = ",".join(f"{v:.4f}" for v in s.controller_params)
+
+            if cp.ndim == 2 and cp.shape[1] == 3:
+                f_mean = float(np.mean(cp[:, 0]))
+                a_mean = float(np.mean(cp[:, 1]))
+                p_mean = float(np.mean(cp[:, 2]))
+                f_str = f"f_mean={f_mean:.4f},a_mean={a_mean:.4f},p_mean={p_mean:.4f}"
+            else:
+                f, a, p = map(float, cp.tolist())
+                f_str = f"f={f:.4f},a={a:.4f},p={p:.4f}"
+            
             fout.write(f"{s.label}\t{s.fitness:.4f}\t{f_str}\n")
 
 
@@ -151,12 +162,12 @@ if __name__ == "__main__":
     parser.add_argument("--max_steps", type=int, default=1000)
     parser.add_argument("--max_episode_steps", type=int, default=None)
     parser.add_argument("--mutation", type=str, default="default")
-    parser.add_argument("--crossover", type=str, default="none")
+    parser.add_argument("--crossover", type=str, default="mask")
     parser.add_argument("--selection", type=str, default="truncation")
     parser.add_argument(
         "--custom_env",
         action=argparse.BooleanOptionalAction,
-        default=False,
+        default=True,
         help="カスタム環境を使う（デフォルト True）。ベース環境に戻す場合は --no-custom_env。",
     )
     args = parser.parse_args()
