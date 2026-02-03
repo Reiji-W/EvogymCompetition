@@ -161,7 +161,7 @@ if __name__ == "__main__":
     parser.add_argument("--num_cores", type=int, default=12)
     parser.add_argument("--max_steps", type=int, default=1000)
     parser.add_argument("--max_episode_steps", type=int, default=None)
-    parser.add_argument("--mutation", type=str, default="default")
+    parser.add_argument("--mutation", type=str, default="DefaultMutationLogNormal")
     parser.add_argument("--crossover", type=str, default="mask")
     parser.add_argument("--selection", type=str, default="truncation")
     parser.add_argument(
